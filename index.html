@@ -8,7 +8,8 @@
 <body>
 <nav class="tabs">
   <button data-tab="subs" class="on">Subtitles</button>
-  <button data-tab="conv">FM Converter</button>
+  <button data-tab="style">Style</button>
+  <button data-tab="conv">FM</button>
   <button data-tab="voice">Voice</button>
   <button data-tab="settings">Settings</button>
 </nav>
@@ -69,6 +70,108 @@
     </div>
   </div>
   <audio id="audio" preload="auto"></audio>
+</section>
+
+<!-- ============ Style ============ -->
+<section id="tab-style" class="tab">
+  <div class="row">
+    <label class="grow">Preset
+      <select id="stPreset"></select>
+    </label>
+    <input id="stPresetName" class="grow" placeholder="Name to save as">
+    <button class="btn" id="stPresetSave">Save</button>
+    <button class="btn icon" id="stPresetDel" title="Delete this saved preset">✕</button>
+  </div>
+
+  <div class="preview-wrap" id="pvWrap">
+    <canvas id="pv"></canvas>
+  </div>
+  <div class="row wrap tight">
+    <button class="btn sm" id="pvGrab" title="Use the frame under Premiere's playhead as the background">Use sequence frame</button>
+    <button class="btn sm" id="pvBg">Background: checker</button>
+    <button class="btn sm" id="pvPlay">▶ Preview</button>
+    <label class="check"><input type="checkbox" id="pvLineOnly"> Drag moves this line only</label>
+    <button class="btn sm" id="pvResetPos" title="Clear this line's own position">Reset line position</button>
+  </div>
+  <p class="hint" id="pvHint">Drag the caption in the preview to place it. The preview follows the playhead on the Subtitles tab.</p>
+
+  <details open><summary>Font</summary>
+    <div class="row">
+      <label class="grow">Font <select id="stFont"></select></label>
+      <label class="check"><input type="checkbox" id="stFontAll"> All fonts</label>
+    </div>
+    <p class="hint" id="stFontNote"></p>
+    <div class="grid">
+      <label>Size <input type="range" id="st-size" min="0.025" max="0.14" step="0.001"></label>
+      <label>Line gap <input type="range" id="st-lineGap" min="0.9" max="2" step="0.01"></label>
+      <label>Max width <input type="range" id="st-maxWidth" min="0.3" max="1" step="0.01"></label>
+      <label>Max lines <select id="st-maxLines"><option>1</option><option>2</option><option>3</option></select></label>
+      <label>Align <select id="st-align"><option value="center">Centre</option><option value="left">Left</option><option value="right">Right</option></select></label>
+      <label class="check"><input type="checkbox" id="st-bold"> Bold</label>
+    </div>
+  </details>
+
+  <details open><summary>Colour, outline, shadow</summary>
+    <div class="grid">
+      <label>Text <input type="color" id="st-color"></label>
+      <label>Outline <input type="color" id="st-outlineColor"></label>
+      <label>Outline width <input type="range" id="st-outline" min="0" max="0.02" step="0.0005"></label>
+      <label>Shadow <input type="color" id="st-shadowColor"></label>
+      <label>Shadow amount <input type="range" id="st-shadow" min="0" max="1" step="0.01"></label>
+      <label>Shadow drop <input type="range" id="st-shadowY" min="0" max="0.02" step="0.0005"></label>
+    </div>
+  </details>
+
+  <details open><summary>Background</summary>
+    <div class="grid">
+      <label>Box <select id="st-bg"><option value="none">None</option><option value="line">Behind each line</option><option value="word">Behind each word</option></select></label>
+      <label>Colour <input type="color" id="st-bgColor"></label>
+      <label>Opacity <input type="range" id="st-bgOpacity" min="0" max="1" step="0.01"></label>
+      <label>Padding <input type="range" id="st-bgPad" min="0" max="1" step="0.01"></label>
+      <label>Roundness <input type="range" id="st-bgRadius" min="0" max="0.6" step="0.01"></label>
+    </div>
+  </details>
+
+  <details open><summary>Karaoke</summary>
+    <div class="grid">
+      <label>Mode <select id="st-karaoke">
+        <option value="off">Off</option><option value="color">Colour the spoken word</option><option value="pop">Pop the spoken word</option>
+        <option value="sweep">Sweep fill</option><option value="box">Box on the spoken word</option></select></label>
+      <label>Highlight <input type="color" id="st-hlColor"></label>
+      <label>Not yet spoken <input type="color" id="st-dimColor"></label>
+      <label>Not yet spoken opacity <input type="range" id="st-dimOpacity" min="0" max="1" step="0.01"></label>
+      <label>Pop size <input type="range" id="st-hlScale" min="1" max="1.5" step="0.01"></label>
+      <label>Box colour <input type="color" id="st-hlBox"></label>
+    </div>
+    <p class="hint">Word times are shared out by word length within each line. Fix a line's timing on the Subtitles tab and its words follow.</p>
+  </details>
+
+  <details open><summary>Animation</summary>
+    <div class="grid">
+      <label>In <select id="st-animIn"><option value="none">None</option><option value="fade">Fade</option><option value="pop">Pop</option><option value="slide">Slide up</option><option value="words">Word by word</option><option value="type">Typewriter</option></select></label>
+      <label>In time (ms) <input type="number" id="st-inMs" min="0" max="2000" step="20"></label>
+      <label>Out <select id="st-animOut"><option value="none">None</option><option value="fade">Fade</option><option value="pop">Shrink</option><option value="slide">Slide up</option></select></label>
+      <label>Out time (ms) <input type="number" id="st-outMs" min="0" max="2000" step="20"></label>
+    </div>
+  </details>
+
+  <details open><summary>Position</summary>
+    <div class="grid">
+      <label>Anchor <select id="st-anchor"><option value="bottom">Bottom</option><option value="middle">Middle</option><option value="top">Top</option></select></label>
+      <label>From edge <input type="range" id="st-y" min="-0.45" max="0.9" step="0.005"></label>
+      <label>Across <input type="range" id="st-x" min="0" max="1" step="0.005"></label>
+    </div>
+  </details>
+
+  <div class="render-box">
+    <div class="row">
+      <label class="grow">Put it on <select id="rnTrack"></select></label>
+      <button class="btn acc grow" id="rnGo">Render styled captions</button>
+    </div>
+    <div class="progress hidden" id="rnProg"><div id="rnBar"></div></div>
+    <div class="row"><p class="status grow" id="rnStatus"></p><button class="btn sm hidden" id="rnCancel">Cancel</button></div>
+    <p class="hint">Renders a transparent ProRes 4444 clip at the sequence's size and frame rate, saved in Movies/Sinhala Subs, and lays it over your footage.</p>
+  </div>
 </section>
 
 <!-- ============ Converter ============ -->
@@ -165,6 +268,8 @@
 <script src="js/fm.js"></script>
 <script src="js/srt.js"></script>
 <script src="js/gemini.js"></script>
+<script src="js/style.js"></script>
 <script src="js/main.js"></script>
+<script src="js/styletab.js"></script>
 </body>
 </html>

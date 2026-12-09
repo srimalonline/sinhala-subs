@@ -33,11 +33,14 @@ function ssInfo() {
       var t = s.audioTracks[i];
       tracks.push({ index: i, name: t.name || ("A" + (i + 1)), clips: t.clips.numItems, muted: !!t.isMuted() });
     }
-    var sel = _selection(s);
+    var sel = _selection(s), vtracks = [];
+    for (i = 0; i < s.videoTracks.numTracks; i++) vtracks.push({ index: i, name: s.videoTracks[i].name || ("V" + (i + 1)), clips: s.videoTracks[i].clips.numItems });
+    var fps = 30;
+    try { fps = TICKS / parseFloat(s.timebase); } catch (e) {}
     return _ok({
+      width: s.frameSizeHorizontal, height: s.frameSizeVertical, fps: fps, vtracks: vtracks,
       name: s.name,
       tracks: tracks,
-      videoTracks: s.videoTracks.numTracks,
       inPoint: _sec(s.getInPointAsTime()),
       outPoint: _sec(s.getOutPointAsTime()),
       end: s.end ? parseFloat(s.end) / TICKS : _sec(s.getOutPointAsTime()),
@@ -154,4 +157,45 @@ function ssSetPlayhead(sec) {
 
 function ssGetPlayhead() {
   try { return _ok({ t: _sec(_seq().getPlayerPosition()) }); } catch (e) { return _err(e); }
+}
+
+/* Still of the frame under the playhead, for the style preview background. */
+function ssGrabFrame(outPathNoExt) {
+  try {
+    var s = _seq();
+    app.enableQE();
+    var q = qe.project.getActiveSequence();
+    q.exportFramePNG(s.getPlayerPosition().getFormatted(s.getSettings().videoFrameRate, s.getSettings().videoDisplayFormat), outPathNoExt);
+    var f = new File(outPathNoExt + ".png");
+    if (!f.exists) f = new File(outPathNoExt);
+    var waited = 0;
+    while (!f.exists && waited < 5000) { $.sleep(100); waited += 100; f = new File(outPathNoExt + ".png"); }
+    if (!f.exists) throw new Error("Premiere did not write the frame.");
+    return _ok({ path: f.fsName });
+  } catch (e) { return _err(e); }
+}
+
+/* Add one empty video track on top; returns its index. */
+function ssAddVideoTrack() {
+  try {
+    var s = _seq(), n = s.videoTracks.numTracks;
+    app.enableQE();
+    qe.project.getActiveSequence().addTracks(1, n, 0);
+    if (s.videoTracks.numTracks <= n) throw new Error("Premiere did not add the track.");
+    return _ok({ index: s.videoTracks.numTracks - 1 });
+  } catch (e) { return _err(e); }
+}
+
+/* Premiere's own playback, through the QE layer (no public call exists). */
+function ssPlay(fromSec) {
+  try {
+    var s = _seq();
+    s.setPlayerPosition(String(Math.round(fromSec * TICKS)));
+    app.enableQE();
+    qe.startPlayback();
+    return _ok({});
+  } catch (e) { return _err(e); }
+}
+function ssStop() {
+  try { app.enableQE(); qe.stopPlayback(); return _ok({}); } catch (e) { return _err(e); }
 }

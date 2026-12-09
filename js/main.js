@@ -65,6 +65,7 @@
   function refresh() {
     return host("ssInfo").then(function (info) {
       seqInfo = info;
+      infoListeners.forEach(function (f) { try { f(info); } catch (e) {} });
       var keep = $("srcTrack").value;
       var opts = '<option value="-1">Whole mix</option>';
       info.tracks.forEach(function (t) { opts += '<option value="' + t.index + '">' + esc(t.name) + (t.clips ? "" : " (empty)") + "</option>"; });
@@ -89,8 +90,24 @@
   function undo() { if (!past.length) return; future.push(snap()); S.segs = JSON.parse(past.pop()); afterEdit(); }
   function redo() { if (!future.length) return; past.push(snap()); S.segs = JSON.parse(future.pop()); afterEdit(); }
   function save() { try { set("session", JSON.stringify(S)); } catch (e) {} }
-  function afterEdit() { renderTrack(); renderLines(); save(); }
+  function afterEdit() { renderTrack(); renderLines(); save(); editListeners.forEach(function (f) { try { f(); } catch (e) {} }); }
   $("undoBtn").onclick = undo; $("redoBtn").onclick = redo;
+
+  /* Bridge for the Style tab (js/styletab.js). */
+  var timeListeners = [], infoListeners = [], editListeners = [];
+  window.SSApp = {
+    state: function () { return S; },
+    info: function () { return seqInfo; },
+    cur: function () { return cur; },
+    host: host, tmp: TMP,
+    pushHistory: function () { pushHistory(); },
+    changed: function () { afterEdit(); },
+    playing: function () { return playing; },
+    togglePlay: function () { $("playBtn").click(); },
+    onTime: function (f) { timeListeners.push(f); },
+    onInfo: function (f) { infoListeners.push(f); if (seqInfo) f(seqInfo); },
+    onEdit: function (f) { editListeners.push(f); }
+  };
 
   /* ---------------- transcribe ---------------- */
   $("transcribeBtn").onclick = function () {
@@ -229,6 +246,7 @@
 
   function movePlayhead(t) {
     cur = t;
+    timeListeners.forEach(function (f) { try { f(t); } catch (e) {} });
     playhead.style.left = (t * pps()) + "px";
     $("timeLbl").textContent = fmt(t);
     var ai = activeIndex(t);
@@ -240,15 +258,24 @@
   }
   function activeIndex(t) { for (var i = 0; i < S.segs.length; i++) if (t >= S.segs[i].start && t < S.segs[i].end) return i; return -1; }
 
-  var phTimer = null;
+  /* Premiere's playhead: only one move in flight, and only the latest position is
+     sent, so a fast scrub never builds a queue behind it. */
+  var phBusy = false, phPending = null;
+  function pushPremiere(t) {
+    phPending = t;
+    if (phBusy) return;
+    phBusy = true;
+    var v = phPending; phPending = null;
+    host("ssSetPlayhead", [S.offset + v]).catch(function () {}).then(function () {
+      phBusy = false;
+      if (phPending !== null) pushPremiere(phPending);
+    });
+  }
   function seek(t, fromPlayback) {
     t = Math.max(0, Math.min(dur(), t));
-    if (!fromPlayback && audio.src) { try { audio.currentTime = t; } catch (e) {} }
+    if (!fromPlayback && audio.src && !playing) { try { audio.currentTime = t; } catch (e) {} }
     movePlayhead(t);
-    if ($("followPlay").checked && !fromPlayback) {
-      clearTimeout(phTimer);
-      phTimer = setTimeout(function () { host("ssSetPlayhead", [S.offset + t]).catch(function () {}); }, 60);
-    }
+    if ($("followPlay").checked && !fromPlayback) pushPremiere(t);
   }
   function timeAt(clientX) { return (clientX - inner.getBoundingClientRect().left) / pps(); }
 
@@ -257,6 +284,7 @@
     hideMenu();
     var seam = ev.target.closest(".seam");
     if (seam) { insertAtSeam(+seam.dataset.i); ev.preventDefault(); return; }
+    if (playing) stop();
     var chip = ev.target.closest(".chip");
     if (!chip) { seek(timeAt(ev.clientX)); startScrub(ev); return; }
     var i = +chip.dataset.i, s = S.segs[i];
@@ -349,23 +377,53 @@
     a.end = mid;
   }
 
-  /* playback */
-  var raf = null, stopAt = null;
+  /* playback
+     "premiere": Premiere plays (video and sound together); the panel polls its
+     playhead ~8 times a second and glides between polls on its own clock.
+     "local": the panel plays its copy of the audio (no sequence open, or an .srt). */
+  var raf = null, stopAt = null, playing = false, mode = "local", clock = { t: 0, at: 0 }, poll = null, still = 0;
+  function nowT() { return mode === "local" ? audio.currentTime : clock.t + (performance.now() - clock.at) / 1000; }
   function tick() {
-    if (audio.paused) { raf = null; $("playBtn").textContent = "▶"; return; }
-    if (stopAt !== null && audio.currentTime >= stopAt) { audio.pause(); stopAt = null; }
-    seek(audio.currentTime, true);
+    if (!playing) { raf = null; return; }
+    var t = nowT();
+    if (stopAt !== null && t >= stopAt) { stop(); seek(stopAt, true); return; }
+    if (mode === "local" && audio.paused) { stop(); return; }
+    seek(t, true);
     var x = cur * pps();
     if (x < scroller.scrollLeft || x > scroller.scrollLeft + scroller.clientWidth - 20) scroller.scrollLeft = x - 40;
     raf = requestAnimationFrame(tick);
   }
+  function startTick() { playing = true; $("playBtn").textContent = "❚❚"; if (!raf) raf = requestAnimationFrame(tick); }
   function play() {
-    if (!audio.src) { status("status", "No audio loaded for preview. Transcribe from Premiere to get it.", "err"); return; }
-    audio.currentTime = cur; audio.play(); $("playBtn").textContent = "❚❚";
-    if (!raf) raf = requestAnimationFrame(tick);
+    var from = cur;
+    if ($("followPlay").checked && seqInfo) {
+      host("ssPlay", [S.offset + from]).then(function () {
+        mode = "premiere"; clock = { t: from, at: performance.now() }; still = 0; startTick();
+        clearInterval(poll);
+        poll = setInterval(function () {
+          host("ssGetPlayhead").then(function (r) {
+            if (!playing || mode !== "premiere") return;
+            var t = r.t - S.offset, guess = nowT();
+            if (Math.abs(t - clock.t) < 0.001) { if (++still >= 3) { stop(true); seek(t, true); } return; } // stopped in Premiere
+            still = 0;
+            // small drift: ease toward Premiere; a jump (someone scrubbed in Premiere): snap
+            clock = Math.abs(t - guess) > 0.5 ? { t: t, at: performance.now() } : { t: guess + (t - guess) * 0.5, at: performance.now() };
+          }).catch(function () {});
+        }, 120);
+      }).catch(function () { playLocal(from); });
+    } else playLocal(from);
   }
-  function playRange(a, b) { cur = a; stopAt = b; play(); }
-  $("playBtn").onclick = function () { if (audio.paused) { stopAt = null; play(); } else audio.pause(); };
+  function playLocal(from) {
+    if (!audio.src) { status("status", "Nothing to play: open a sequence, or transcribe to get the audio.", "err"); return; }
+    mode = "local"; audio.currentTime = from; audio.play(); startTick();
+  }
+  function stop(alreadyStopped) {
+    playing = false; clearInterval(poll); poll = null; stopAt = null; $("playBtn").textContent = "▶";
+    if (mode === "local") audio.pause();
+    else if (!alreadyStopped) host("ssStop").catch(function () {});
+  }
+  function playRange(a, b) { stop(); cur = a; stopAt = b; play(); }
+  $("playBtn").onclick = function () { if (!playing) { stopAt = null; play(); } else stop(); };
 
   /* ---------------- lines list ---------------- */
   function renderLines() {
