@@ -1,26 +1,140 @@
-# Sinhala Subs
+<p align="center">
+  <img src="docs/banner.png" alt="Sinhala Subs: caption styles rendered by the panel" width="100%">
+</p>
 
-Srimal's own Premiere Pro panel for Sinhala subtitles. Built 2026-12-09 instead of paying for a commercial one.
+<h1 align="center">Sinhala Subs</h1>
 
-- **Subtitles**: exports the chosen audio (whole mix or one track; selected clip, in/out or whole sequence) with Premiere's own `WAV_Mono_16bit_16kHz.epr`, sends it to Gemini through the Files API, gets timed Sinhala segments back as JSON, and edits them on a chip timeline over the waveform (drag edges to trim, drag the middle to scrub, Drag mode to move, `+` in a gap to insert, double-click for split/insert/delete, undo/redo). Output: a native caption track, or an `.srt`. Optional FM Abhaya output.
-- **FM Converter**: Unicode Sinhala to FM Abhaya. The table is the MIT-licensed Pandukabhaya FM→Unicode mapping, reversed (`tools/build-fm-map.py`), and split by cheapest path (`js/fm.js`).
-- **Voice**: Gemini text to speech, placed on an audio track at the playhead.
+<p align="center">
+  <b>Free Sinhala subtitles for Adobe Premiere Pro.</b><br>
+  Transcribe with your own Gemini key, fix the timing on a chip timeline, style the captions, and put them on your sequence.
+</p>
+
+<p align="center">
+  <img alt="Premiere Pro 2023+" src="https://img.shields.io/badge/Premiere%20Pro-2023%2B-9999ff">
+  <img alt="macOS" src="https://img.shields.io/badge/macOS-supported-black">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-green">
+  <img alt="Free" src="https://img.shields.io/badge/price-free-brightgreen">
+</p>
+
+---
+
+## Why this exists
+
+Sinhala captions shouldn't cost a subscription when the speech-to-text already runs on your own API key. Sinhala Subs is a plain CEP panel: no account, no licence server, no tracking. Your key stays on your Mac and goes only to Google's Gemini API.
+
+## What it does
+
+### 🎙️ Transcribe
+- Pick the audio: the whole mix or one track.
+- Pick the range: the selected clip, in to out, or the whole sequence.
+- Premiere exports a small 16 kHz WAV. Gemini sends back timed Sinhala lines.
+- Long lines are split at sentence and comma breaks, so no line runs past the limit you set.
+- Already have subtitles? **Open .srt** loads an existing file for editing.
+
+### 🎞️ Edit on a chip timeline
+- Every line is a chip on top of the waveform.
+- Drag a chip's edge to trim it. Drag its middle to scrub.
+- **Drag mode** moves whole chips. **+** in a gap adds a line.
+- Double-click a chip to split it, insert a line, play it or delete it.
+- Zoom with the scroll wheel, pan with ⌘ + scroll. Undo with ⌘Z, redo with ⇧⌘Z.
+
+### 👁️ Live preview inside the panel
+- The panel exports a light proxy of the part you transcribed, so it shows your real edit.
+- The proxy plays in the panel with the captions drawn on top in your chosen style.
+- You see the exact line before anything goes on the timeline.
+- Scrubbing in the panel moves Premiere's playhead, and scrubbing in Premiere moves the panel.
+
+### 🎨 Style
+- **Fonts:** Unicode Sinhala fonts (the UN- family) are listed first. FM fonts are detected and converted for you.
+- **Eight presets:** Clean white, Yellow karaoke, Word pop, Sweep fill, Box highlight, Black bar, Reels centre and Typewriter. You can also save your own.
+- **Karaoke:** colour, pop, sweep or box highlight on the word being spoken.
+- **Animation:** fade, pop, slide, word by word or typewriter.
+- **Placement:** drag the caption on the preview. Snapping helps you centre it, and any single line can have its own position.
+- **Render** draws the styled captions as a transparent ProRes 4444 overlay and places it on a new top video track.
+
+### ✍️ FM Abhaya converter
+- Converts Unicode Sinhala to FM Abhaya for older templates and fonts.
+- **Captions in FM Abhaya** converts on output, so the caption track already uses FM.
+
+### 🔊 Voice
+- Gemini text to speech in Sinhala, with a choice of voices and a style prompt.
+- **Place at playhead** puts the audio on a track, or you can save it as a WAV.
+
+### 📤 Output
+- **Add captions to timeline** creates a native Premiere caption track.
+- **Save .srt** writes a standard subtitle file.
+- Or render the styled overlay, described under Style.
+
+## Requirements
+
+| | |
+|---|---|
+| Premiere Pro | 2023 (v23) or newer |
+| System | macOS |
+| Gemini API key | Free from [Google AI Studio](https://aistudio.google.com/apikey) |
+| ffmpeg | Only for the styled render and the fast preview: `brew install ffmpeg` |
 
 ## Install
 
-    ./install.sh          # links the extension folder to this repo (edits are live on panel reload)
-    ./install.sh --copy   # copies instead
+1. Download the latest zip from [Releases](../../releases), or clone the repo:
+   ```bash
+   git clone https://github.com/srimalonline/sinhala-subs.git
+   cd sinhala-subs
+   ```
+2. Run the installer. It needs no admin password.
+   ```bash
+   ./install.sh --copy
+   ```
+3. Restart Premiere Pro.
+4. Open **Window → Extensions → Sinhala Subs**.
+5. In **Settings**, paste your Gemini key and press **Test**.
 
-Restart Premiere, then Window → Extensions → Sinhala Subs. Add a Gemini key in Settings.
+The installer turns on Adobe's `PlayerDebugMode`, which Premiere needs for unsigned panels. It also copies the panel to `~/Library/Application Support/Adobe/CEP/extensions/`.
 
-## Debug
+> **Developing?** Run `./install.sh` without `--copy`. It links the folder instead, so your edits show up the next time you reload the panel.
 
-`.debug` opens Chrome DevTools for the panel at http://localhost:8099 while it runs.
+## Quick start
 
-## Test
+1. Select a clip on your timeline.
+2. **Subtitles → Transcribe.**
+3. Play the preview. Drag the chips until the timing feels right, and fix any words in the list.
+4. **Style:** pick a preset, a font and a position.
+5. Choose **Add captions to timeline** for editable captions, or **Render styled captions** for the animated overlay.
 
-    python3 -I test/fm.test.py /path/to/pandukabhaya   # round trip through Pandukabhaya's own converter
+## Cost
 
-## Not yet
+The panel is free. Gemini usage is billed to your own key at Google's rates, and Google offers a free tier. Transcription uses `gemini-3.5-flash` by default; you can change the model in Settings.
 
-Rendered animated captions (pop-in, word-by-word, typewriter) as a ProRes 4444 overlay: step two.
+## Privacy
+
+- Your key is kept in the panel's local storage on your Mac and sent only to `generativelanguage.googleapis.com`.
+- Audio goes to Gemini only when you press **Transcribe**.
+- Renders and proxies stay on your Mac, in `~/Movies/Sinhala Subs` and the system temp folder.
+
+## For developers
+
+```
+CSXS/manifest.xml     panel manifest (CEP, Premiere 23+)
+index.html            panel UI
+jsx/host.jsx          ExtendScript: export, captions, placing media, playhead
+js/main.js            Subtitles tab: state, chip timeline, playback
+js/live.js            timeline proxy and live caption preview
+js/style.js           caption renderer (layout, karaoke, animation)
+js/styletab.js        Style tab and ProRes 4444 overlay render
+js/gemini.js          Gemini transcription and text to speech
+js/fm.js              Unicode → FM Abhaya (cheapest-path split)
+tools/build-fm-map.py builds js/fm-map.js from the Pandukabhaya table
+test/fm.test.py       FM round-trip test
+```
+
+- `.debug` opens Chrome DevTools for the panel at `http://localhost:8099`.
+- Test the FM table with `python3 -I test/fm.test.py /path/to/pandukabhaya`.
+
+## Credits
+
+- FM mapping: [Pandukabhaya](https://github.com/akuruAI/pandukabhaya) by akuruAI (MIT), reversed for Unicode → FM.
+- `CSInterface.js` by Adobe, under its own licence.
+
+## Licence
+
+[MIT](LICENSE). Free for anyone to use, change and share.
