@@ -49,6 +49,6 @@
   }
 
   var api = { toFM: toFM };
+  root.FM = api; // the page needs the global even when Node is on
   if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else root.FM = api;
 })(typeof window !== "undefined" ? window : globalThis);

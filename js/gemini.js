@@ -143,9 +143,39 @@
           var text = cand.content.parts.map(function (p) { return p.text || ""; }).join("");
           segs = JSON.parse(text).segments || [];
         } catch (e) { return cb(new Error("Could not read Gemini's answer: " + e.message)); }
-        cb(null, clean(segs));
+        cb(null, splitLong(clean(segs), opts.maxChars || 42));
       });
     });
+  }
+
+  /* Gemini often ignores the line-length rule, so long segments are split here:
+     at sentence/comma breaks first, then between words, into pieces no longer than
+     max characters. Each piece gets a share of the segment's time by its length. */
+  function splitLong(segs, max) {
+    var out = [];
+    segs.forEach(function (s) {
+      if (s.text.length <= max) { out.push(s); return; }
+      var pieces = [], line = "";
+      var tokens = s.text.split(/(?<=[.,!?;:…])\s+|\s+/).filter(Boolean);
+      tokens.forEach(function (w) {
+        var joined = line ? line + " " + w : w;
+        if (line && joined.length > max) { pieces.push(line); line = w; }
+        else line = joined;
+        if (/[.!?…]$/.test(w) && line.length >= max * 0.5) { pieces.push(line); line = ""; }
+      });
+      if (line) {
+        // a short tail rides with the line before it if they fit together loosely
+        if (pieces.length && line.length < max * 0.3 && (pieces[pieces.length - 1] + " " + line).length <= max * 1.25) pieces[pieces.length - 1] += " " + line;
+        else pieces.push(line);
+      }
+      var total = pieces.reduce(function (a, p) { return a + p.length; }, 0), t = s.start, span = s.end - s.start;
+      pieces.forEach(function (p, i) {
+        var e = i === pieces.length - 1 ? s.end : t + span * p.length / total;
+        out.push({ start: t, end: e, text: p, speaker: s.speaker });
+        t = e;
+      });
+    });
+    return out;
   }
 
   /* Sort, drop empties, clamp overlaps. */
@@ -203,7 +233,7 @@
     });
   }
 
-  var api = { transcribe: transcribe, speak: speak, testKey: testKey, clean: clean };
+  var api = { transcribe: transcribe, speak: speak, testKey: testKey, clean: clean, splitLong: splitLong };
+  root.Gemini = api; // the page needs the global even when Node is on
   if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else root.Gemini = api;
 })(typeof window !== "undefined" ? window : globalThis);

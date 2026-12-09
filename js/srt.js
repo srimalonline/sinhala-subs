@@ -40,6 +40,6 @@
   }
 
   var api = { build: build, parse: parse, stamp: stamp };
+  root.SRT = api; // the page needs the global even when Node is on
   if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else root.SRT = api;
 })(typeof window !== "undefined" ? window : globalThis);
