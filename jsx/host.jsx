@@ -199,3 +199,43 @@ function ssPlay(fromSec) {
 function ssStop() {
   try { app.enableQE(); qe.stopPlayback(); return _ok({}); } catch (e) { return _err(e); }
 }
+
+/* Video clips in the sequence, top track first, with media and proxy paths, so the
+   panel can play the real footage in sync. Times in seconds. */
+function ssMedia() {
+  try {
+    var s = _seq(), out = [];
+    for (var ti = s.videoTracks.numTracks - 1; ti >= 0; ti--) {
+      var tr = s.videoTracks[ti];
+      for (var ci = 0; ci < tr.clips.numItems; ci++) {
+        var c = tr.clips[ci], pi = c.projectItem, media = "", proxy = "", speed = 1;
+        if (!pi) continue;
+        try { media = pi.getMediaPath(); } catch (e) {}
+        try { if (pi.hasProxy()) proxy = pi.getProxyPath(); } catch (e) {}
+        try { speed = c.getSpeed(); } catch (e) {}
+        if (!media) continue; // titles, graphics, adjustment layers
+        out.push({ track: ti, start: _sec(c.start), end: _sec(c.end), inPoint: _sec(c.inPoint), speed: speed, media: media, proxy: proxy, name: c.name });
+      }
+    }
+    return _ok({ clips: out });
+  } catch (e) { return _err(e); }
+}
+
+/* Export a range of the sequence (seconds) with a preset: the timeline proxy. */
+function ssExportRange(outPath, presetPath, startSec, endSec) {
+  var s, savedIn = null, savedOut = null;
+  try {
+    s = _seq();
+    if (!new File(presetPath).exists) throw new Error("Preset not found: " + presetPath);
+    savedIn = s.getInPointAsTime(); savedOut = s.getOutPointAsTime();
+    s.setInPoint(startSec); s.setOutPoint(endSec);
+    var f = new File(outPath); if (f.exists) f.remove();
+    var r = s.exportAsMediaDirect(outPath, presetPath, 1);
+    if (!new File(outPath).exists) throw new Error("Premiere did not write the preview" + (r ? " (" + r + ")" : "") + ".");
+    return _ok({ path: outPath });
+  } catch (e) {
+    return _err(e);
+  } finally {
+    try { if (s && savedIn) { s.setInPoint(savedIn.seconds); s.setOutPoint(savedOut.seconds); } } catch (e2) {}
+  }
+}

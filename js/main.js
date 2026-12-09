@@ -94,7 +94,7 @@
   $("undoBtn").onclick = undo; $("redoBtn").onclick = redo;
 
   /* Bridge for the Style tab (js/styletab.js). */
-  var timeListeners = [], infoListeners = [], editListeners = [];
+  var timeListeners = [], infoListeners = [], editListeners = [], transcribedListeners = [], restoredListeners = [];
   window.SSApp = {
     state: function () { return S; },
     info: function () { return seqInfo; },
@@ -105,6 +105,10 @@
     playing: function () { return playing; },
     togglePlay: function () { $("playBtn").click(); },
     busy: function () { return !!drag || playing; },
+    setPlayer: function (p) { ext = p; },
+    save: function () { save(); },
+    onTranscribed: function (f) { transcribedListeners.push(f); },
+    onRestored: function (f) { restoredListeners.push(f); },
     follow: function (t) { seek(t, true); },
     dur: function () { return dur(); },
     onTime: function (f) { timeListeners.push(f); },
@@ -135,8 +139,10 @@
       S.segs = x.segs; S.audio = x.r.path; S.offset = x.r.offset;
       return loadAudio(S.audio);
     }).then(function () {
+      S.preview = null;
       afterEdit(); fitZoom();
       status("status", S.segs.length + " lines. Check them, then add to the timeline.", "ok");
+      transcribedListeners.forEach(function (f) { try { f(); } catch (e) {} });
     }).catch(function (e) {
       status("status", e.message, "err");
     }).then(function () { btn.disabled = false; });
@@ -286,7 +292,7 @@
   }
   function seek(t, fromPlayback) {
     t = Math.max(0, Math.min(dur(), t));
-    if (!fromPlayback && audio.src && !playing) { try { audio.currentTime = t; } catch (e) {} }
+    if (!fromPlayback && !playing && !(ext && ext.ready()) && audio.src) { try { audio.currentTime = t; } catch (e) {} }
     movePlayhead(t);
     if ($("followPlay").checked && !fromPlayback) pushPremiere(t);
   }
@@ -391,16 +397,16 @@
   }
 
   /* playback
-     "premiere": Premiere plays (video and sound together); the panel polls its
-     playhead ~8 times a second and glides between polls on its own clock.
-     "local": the panel plays its copy of the audio (no sequence open, or an .srt). */
-  var raf = null, stopAt = null, playing = false, mode = "local", clock = { t: 0, at: 0 }, poll = null, still = 0;
-  function nowT() { return mode === "local" ? audio.currentTime : clock.t + (performance.now() - clock.at) / 1000; }
+     "video": the live preview plays the real footage (js/live.js) and is the clock.
+     "local": the panel plays its copy of the audio (no video, or an .srt only).
+     Premiere's playhead is moved to where playback stops. */
+  var raf = null, stopAt = null, playing = false, mode = "local", ext = null;
+  function nowT() { return mode === "video" ? ext.time() : audio.currentTime; }
   function tick() {
     if (!playing) { raf = null; return; }
     var t = nowT();
-    if (stopAt !== null && t >= stopAt) { stop(); seek(stopAt, true); return; }
-    if (mode === "local" && audio.paused) { stop(); return; }
+    if (stopAt !== null && t >= stopAt) { stop(); seek(stopAt); return; }
+    if ((mode === "local" && audio.paused) || (mode === "video" && ext.paused())) { stop(); return; }
     seek(t, true);
     var x = cur * pps();
     if (x < scroller.scrollLeft || x > scroller.scrollLeft + scroller.clientWidth - 20) scroller.scrollLeft = x - 40;
@@ -409,33 +415,17 @@
   function startTick() { playing = true; $("playBtn").textContent = "❚❚"; if (!raf) raf = requestAnimationFrame(tick); }
   function play() {
     var from = cur;
-    if ($("followPlay").checked && seqInfo) {
-      host("ssPlay", [S.offset + from]).then(function () {
-        mode = "premiere"; clock = { t: from, at: performance.now() }; still = 0; startTick();
-        clearInterval(poll);
-        poll = setInterval(function () {
-          host("ssGetPlayhead").then(function (r) {
-            if (!playing || mode !== "premiere") return;
-            var t = r.t - S.offset, guess = nowT();
-            if (Math.abs(t - clock.t) < 0.001) { if (++still >= 3) { stop(true); seek(t, true); } return; } // stopped in Premiere
-            still = 0;
-            // small drift: ease toward Premiere; a jump (someone scrubbed in Premiere): snap
-            clock = Math.abs(t - guess) > 0.5 ? { t: t, at: performance.now() } : { t: guess + (t - guess) * 0.5, at: performance.now() };
-          }).catch(function () {});
-        }, 120);
-      }).catch(function () { playLocal(from); });
-    } else playLocal(from);
-  }
-  function playLocal(from) {
-    if (!audio.src) { status("status", "Nothing to play: open a sequence, or transcribe to get the audio.", "err"); return; }
+    if (ext && ext.ready() && ext.play(from)) { mode = "video"; startTick(); return; }
+    if (!audio.src) { status("status", "Nothing to play yet: the footage is still being prepared, or there is no audio.", "err"); return; }
     mode = "local"; audio.currentTime = from; audio.play(); startTick();
   }
-  function stop(alreadyStopped) {
-    playing = false; clearInterval(poll); poll = null; stopAt = null; $("playBtn").textContent = "▶";
-    if (mode === "local") audio.pause();
-    else if (!alreadyStopped) host("ssStop").catch(function () {});
+  function stop() {
+    if (!playing) return;
+    playing = false; stopAt = null; $("playBtn").textContent = "▶";
+    if (mode === "video") ext.pause(); else audio.pause();
+    if ($("followPlay").checked) pushPremiere(cur);
   }
-  function playRange(a, b) { stop(); cur = a; stopAt = b; play(); }
+  function playRange(a, b) { stop(); seek(a); stopAt = b; play(); }
   $("playBtn").onclick = function () { if (!playing) { stopAt = null; play(); } else stop(); };
 
   /* ---------------- lines list ---------------- */
@@ -580,7 +570,10 @@
       var j = JSON.parse(get("session", "null"));
       if (j && j.segs && j.segs.length) {
         S = j;
-        loadAudio(S.audio).then(function () { afterEdit(); fitZoom(); status("status", "Restored your last " + S.segs.length + " lines."); });
+        loadAudio(S.audio).then(function () {
+          afterEdit(); fitZoom(); status("status", "Restored your last " + S.segs.length + " lines.");
+          restoredListeners.forEach(function (f) { try { f(); } catch (e) {} });
+        });
       }
     } catch (e) {}
   })();

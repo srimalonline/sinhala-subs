@@ -37,8 +37,10 @@
 
   <div id="editor" class="hidden">
     <div class="live" id="liveWrap">
+      <video id="liveVideo" playsinline preload="auto"></video>
       <canvas id="live"></canvas>
       <span class="live-tag" id="liveTag"></span>
+      <button class="btn sm live-btn" id="proxyBtn" title="Export this part of the timeline again (after you change the edit)">Make preview</button>
     </div>
     <div class="toolbar">
       <button class="btn sm" id="playBtn" title="Play / pause (Space)">▶</button>
@@ -67,7 +69,6 @@
     <div class="row wrap">
       <label class="check"><input type="checkbox" id="fmOut"> Captions in FM Abhaya</label>
       <label class="check"><input type="checkbox" id="followPlay" checked> Keep in step with Premiere</label>
-      <label class="check"><input type="checkbox" id="liveFrame" checked> Video in preview</label>
     </div>
     <div class="row">
       <button class="btn acc grow" id="addCaptionsBtn">Add captions to timeline</button>
