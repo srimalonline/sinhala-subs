@@ -193,7 +193,8 @@
     S.segs.forEach(function (s, i) {
       html += '<div class="chip" data-i="' + i + '" style="left:' + (s.start * p) + "px;width:" + Math.max(6, (s.end - s.start) * p) + 'px" title="' + esc(s.text) + '">' +
         '<i class="l"></i><span>' + esc(s.text) + '</span><i class="r"></i></div>';
-      if (i < S.segs.length - 1) {
+      // seams only once both neighbours are wide enough to tell apart
+      if (i < S.segs.length - 1 && (s.end - s.start) * p >= 44 && (S.segs[i + 1].end - S.segs[i + 1].start) * p >= 44) {
         var x = (s.end + S.segs[i + 1].start) / 2 * p;
         html += '<div class="seam" data-i="' + i + '" style="left:' + x + 'px" title="Insert a line here">+</div>';
       }

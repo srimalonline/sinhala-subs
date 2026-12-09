@@ -90,7 +90,7 @@
     "- Write Sinhala in correct Sinhala Unicode script with standard spelling, as it is actually spoken (do not translate, do not formalise).",
     "- Keep English words that the speaker says in English, in Latin letters.",
     "- One segment per subtitle line, at most about {MAX} characters, broken at natural pauses.",
-    "- start and end are seconds from the beginning of the audio, as decimal numbers with millisecond precision, matching exactly when the words are spoken.",
+    "- start and end are timestamps from the beginning of the audio in the form MM:SS.mmm (for example 01:07.250 is one minute seven and a quarter seconds), matching exactly when the words are spoken.",
     "- Segments must not overlap and must be in order. Do not leave out any speech. Skip music and silence.",
     "- If several people speak, set speaker to S1, S2 and so on; otherwise S1."
   ].join("\n");
@@ -103,8 +103,8 @@
         items: {
           type: "OBJECT",
           properties: {
-            start: { type: "NUMBER" },
-            end: { type: "NUMBER" },
+            start: { type: "STRING" },
+            end: { type: "STRING" },
             text: { type: "STRING" },
             speaker: { type: "STRING" }
           },
@@ -178,10 +178,18 @@
     return out;
   }
 
-  /* Sort, drop empties, clamp overlaps. */
+  /* "MM:SS.mmm", "H:MM:SS.mmm", "SS.mmm" or a number -> seconds. */
+  function toSec(v) {
+    if (typeof v === "number") return v;
+    var parts = String(v).trim().replace(",", ".").split(":"), t = 0;
+    for (var i = 0; i < parts.length; i++) t = t * 60 + parseFloat(parts[i]);
+    return t;
+  }
+
+  /* Parse times, drop empties, keep speech order, clamp overlaps. */
   function clean(segs) {
-    segs = segs.filter(function (s) { return s && String(s.text || "").trim() && isFinite(s.start) && isFinite(s.end); })
-      .map(function (s) { return { start: +s.start, end: +s.end, text: String(s.text).trim(), speaker: s.speaker || "S1" }; })
+    segs = segs.map(function (s) { return s && { start: toSec(s.start), end: toSec(s.end), text: String(s.text || "").trim(), speaker: s.speaker || "S1" }; })
+      .filter(function (s) { return s && s.text && isFinite(s.start) && isFinite(s.end); })
       .sort(function (a, b) { return a.start - b.start; });
     for (var i = 0; i < segs.length; i++) {
       if (segs[i].end <= segs[i].start) segs[i].end = segs[i].start + 1;
