@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sinhala Subs</title>
+<link rel="stylesheet" href="css/panel.css">
+</head>
+<body>
+<nav class="tabs">
+  <button data-tab="subs" class="on">Subtitles</button>
+  <button data-tab="conv">FM Converter</button>
+  <button data-tab="voice">Voice</button>
+  <button data-tab="settings">Settings</button>
+</nav>
+
+<!-- ============ Subtitles ============ -->
+<section id="tab-subs" class="tab on">
+  <div class="row">
+    <label>Audio
+      <select id="srcTrack"><option value="-1">Whole mix</option></select>
+    </label>
+    <label>Range
+      <select id="srcRange">
+        <option value="clip">Selected clip</option>
+        <option value="inout">In to Out</option>
+        <option value="all">Whole sequence</option>
+      </select>
+    </label>
+    <button class="btn icon" id="refreshBtn" title="Read the sequence again">⟳</button>
+  </div>
+  <div class="row">
+    <button class="btn acc grow" id="transcribeBtn">Transcribe</button>
+    <button class="btn" id="loadSrtBtn" title="Open an .srt to edit">Open .srt</button>
+  </div>
+  <p class="status" id="status">Open a sequence, pick the audio, then Transcribe.</p>
+
+  <div id="editor" class="hidden">
+    <div class="toolbar">
+      <button class="btn sm" id="playBtn" title="Play / pause (Space)">▶</button>
+      <span class="time" id="timeLbl">0:00.0</span>
+      <span class="sep"></span>
+      <button class="btn sm" id="dragModeBtn" title="Move whole chips instead of scrubbing">✎ Drag mode</button>
+      <button class="btn sm" id="zoomOut" title="Zoom out">−</button>
+      <button class="btn sm" id="zoomIn" title="Zoom in">+</button>
+      <b id="zoomLbl">1.0×</b>
+      <button class="btn sm" id="zoomFit">Fit</button>
+      <span class="sep"></span>
+      <button class="btn sm" id="undoBtn" title="Undo (⌘Z)">↶</button>
+      <button class="btn sm" id="redoBtn" title="Redo (⇧⌘Z)">↷</button>
+    </div>
+    <div class="track" id="trackScroll">
+      <div class="track-inner" id="trackInner">
+        <canvas id="wave"></canvas>
+        <div id="chips"></div>
+        <div class="playhead" id="playhead"></div>
+      </div>
+    </div>
+    <p class="hint" id="trackHint">Drag a chip's edges to trim it, drag the middle to scrub, double-click for more. Drag mode moves whole chips. Scroll to zoom, ⌘+scroll to pan.</p>
+
+    <div class="lines" id="lines"></div>
+
+    <div class="row wrap">
+      <label class="check"><input type="checkbox" id="fmOut"> Captions in FM Abhaya</label>
+      <label class="check"><input type="checkbox" id="followPlay" checked> Move Premiere's playhead</label>
+    </div>
+    <div class="row">
+      <button class="btn acc grow" id="addCaptionsBtn">Add captions to timeline</button>
+      <button class="btn" id="saveSrtBtn">Save .srt</button>
+    </div>
+  </div>
+  <audio id="audio" preload="auto"></audio>
+</section>
+
+<!-- ============ Converter ============ -->
+<section id="tab-conv" class="tab">
+  <label class="block">Sinhala Unicode
+    <textarea id="convIn" rows="5" placeholder="සිංහල අකුරු මෙතන ලියන්න"></textarea>
+  </label>
+  <label class="block">FM Abhaya
+    <textarea id="convOut" rows="5" readonly class="fm"></textarea>
+  </label>
+  <div class="row">
+    <button class="btn acc grow" id="convCopy">Copy FM text</button>
+    <button class="btn" id="convCopyRaw" title="Copy the raw characters without the font preview">Copy</button>
+  </div>
+  <p class="hint">Paste the FM text into a Premiere text layer and set its font to FM Abhaya.</p>
+</section>
+
+<!-- ============ Voice ============ -->
+<section id="tab-voice" class="tab">
+  <label class="block">Text to speak (Sinhala or English)
+    <textarea id="ttsText" rows="5"></textarea>
+  </label>
+  <div class="row">
+    <label>Voice
+      <select id="ttsVoice">
+        <option>Kore</option><option>Puck</option><option>Charon</option><option>Fenrir</option>
+        <option>Aoede</option><option>Leda</option><option>Orus</option><option>Zephyr</option>
+        <option>Sulafat</option><option>Achird</option><option>Gacrux</option><option>Sadachbia</option>
+      </select>
+    </label>
+    <label class="grow">Style
+      <input id="ttsStyle" placeholder="Say warmly and clearly">
+    </label>
+  </div>
+  <div class="row">
+    <button class="btn acc grow" id="ttsGo">Generate</button>
+  </div>
+  <p class="status" id="ttsStatus"></p>
+  <div id="ttsResult" class="hidden">
+    <audio id="ttsAudio" controls></audio>
+    <div class="row">
+      <label>Track <select id="ttsTrack"></select></label>
+      <button class="btn acc grow" id="ttsPlace">Place at playhead</button>
+      <button class="btn" id="ttsSave">Save…</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Settings ============ -->
+<section id="tab-settings" class="tab">
+  <label class="block">Gemini API key
+    <div class="row tight">
+      <input id="apiKey" type="password" class="grow" placeholder="From aistudio.google.com → API keys">
+      <button class="btn" id="keyTest">Test</button>
+    </div>
+  </label>
+  <p class="hint">Kept only on this Mac, in the panel's own storage.</p>
+  <label class="block">Transcription model
+    <select id="model">
+      <option value="gemini-3.5-flash">gemini-3.5-flash (fast, default)</option>
+      <option value="gemini-3.5-transcribe">gemini-3.5-transcribe</option>
+      <option value="gemini-pro-latest">gemini-pro-latest (hard audio)</option>
+      <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (cheapest)</option>
+    </select>
+  </label>
+  <label class="block">Voice model
+    <select id="ttsModel">
+      <option value="gemini-3.8-flash-tts">gemini-3.8-flash-tts</option>
+      <option value="gemini-3.8-flash-lite-tts">gemini-3.8-flash-lite-tts</option>
+      <option value="gemini-2.5-pro-preview-tts">gemini-2.5-pro-preview-tts</option>
+    </select>
+  </label>
+  <label class="block">Longest subtitle line (characters)
+    <input id="maxChars" type="number" min="15" max="90" value="42">
+  </label>
+  <label class="block">Audio export preset
+    <div class="row tight">
+      <input id="presetPath" class="grow" readonly>
+      <button class="btn" id="presetPick">Choose…</button>
+    </div>
+  </label>
+  <p class="status" id="setStatus"></p>
+  <p class="hint">Sinhala Subs · your own panel · FM table from Pandukabhaya (MIT).</p>
+</section>
+
+<div class="menu" id="chipMenu">
+  <button data-act="split">Split here</button>
+  <button data-act="insert">Insert line after</button>
+  <button data-act="play">Play this line</button>
+  <button data-act="delete" class="danger">Delete</button>
+</div>
+
+<script src="js/CSInterface.js"></script>
+<script src="js/fm-map.js"></script>
+<script src="js/fm.js"></script>
+<script src="js/srt.js"></script>
+<script src="js/gemini.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
