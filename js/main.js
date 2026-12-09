@@ -104,6 +104,9 @@
     changed: function () { afterEdit(); },
     playing: function () { return playing; },
     togglePlay: function () { $("playBtn").click(); },
+    busy: function () { return !!drag || playing; },
+    follow: function (t) { seek(t, true); },
+    dur: function () { return dur(); },
     onTime: function (f) { timeListeners.push(f); },
     onInfo: function (f) { infoListeners.push(f); if (seqInfo) f(seqInfo); },
     onEdit: function (f) { editListeners.push(f); }
@@ -250,12 +253,22 @@
     playhead.style.left = (t * pps()) + "px";
     $("timeLbl").textContent = fmt(t);
     var ai = activeIndex(t);
+    if (ai !== lastActive) {
+      lastActive = ai;
+      var row = ai >= 0 && $("lines").querySelector('.ln[data-i="' + ai + '"]');
+      var typing = document.activeElement && document.activeElement.tagName === "TEXTAREA";
+      if (row && !typing) {
+        var box = $("lines"), top = row.offsetTop - box.offsetTop;
+        if (top < box.scrollTop || top + row.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top - box.clientHeight / 3;
+      }
+    }
     document.querySelectorAll(".chip.active,.ln.active").forEach(function (e) { e.classList.remove("active"); });
     if (ai >= 0) {
       var c = chipsEl.querySelector('.chip[data-i="' + ai + '"]'); if (c) c.classList.add("active");
       var l = $("lines").querySelector('.ln[data-i="' + ai + '"]'); if (l) l.classList.add("active");
     }
   }
+  var lastActive = -2;
   function activeIndex(t) { for (var i = 0; i < S.segs.length; i++) if (t >= S.segs[i].start && t < S.segs[i].end) return i; return -1; }
 
   /* Premiere's playhead: only one move in flight, and only the latest position is

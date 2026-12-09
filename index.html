@@ -36,6 +36,10 @@
   <p class="status" id="status">Open a sequence, pick the audio, then Transcribe.</p>
 
   <div id="editor" class="hidden">
+    <div class="live" id="liveWrap">
+      <canvas id="live"></canvas>
+      <span class="live-tag" id="liveTag"></span>
+    </div>
     <div class="toolbar">
       <button class="btn sm" id="playBtn" title="Play / pause (Space)">▶</button>
       <span class="time" id="timeLbl">0:00.0</span>
@@ -62,7 +66,8 @@
 
     <div class="row wrap">
       <label class="check"><input type="checkbox" id="fmOut"> Captions in FM Abhaya</label>
-      <label class="check"><input type="checkbox" id="followPlay" checked> Move Premiere's playhead</label>
+      <label class="check"><input type="checkbox" id="followPlay" checked> Keep in step with Premiere</label>
+      <label class="check"><input type="checkbox" id="liveFrame" checked> Video in preview</label>
     </div>
     <div class="row">
       <button class="btn acc grow" id="addCaptionsBtn">Add captions to timeline</button>
@@ -271,5 +276,6 @@
 <script src="js/style.js"></script>
 <script src="js/main.js"></script>
 <script src="js/styletab.js"></script>
+<script src="js/live.js"></script>
 </body>
 </html>

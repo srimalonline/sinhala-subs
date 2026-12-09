@@ -115,7 +115,7 @@
     return -1;
   }
   var pvTime = null;
-  function draw() {
+  var draw = function () {
     if (!$("tab-style").classList.contains("on")) return;
     var W = pv.width, H = pv.height, segs = App.state().segs;
     pctx.clearRect(0, 0, W, H);
@@ -132,7 +132,8 @@
       segsToUse = [sample]; t = sample.start + Math.min(1.2, (sample.end - sample.start) * 0.6);
     }
     CapStyle.drawFrame(pctx, W, H, t, segsToUse, style, { fam: fam, fm: isFMFont(), clear: false });
-  }
+  };
+
   function nearest(t) {
     var segs = App.state().segs, best = segs[0], d = Infinity;
     segs.forEach(function (s) { var dd = Math.min(Math.abs(s.start - t), Math.abs(s.end - t)); if (dd < d) { d = dd; best = s; } });
@@ -284,6 +285,15 @@
   };
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  /* Shared with the live preview on the Subtitles tab (js/live.js). */
+  var changeListeners = [];
+  window.SSStyle = {
+    style: function () { return style; }, fam: function () { return fam; }, fm: isFMFont,
+    onChange: function (f) { changeListeners.push(f); }
+  };
+  var _draw = draw;
+  draw = function () { _draw(); changeListeners.forEach(function (f) { try { f(); } catch (e) {} }); };
 
   /* ---------------- start ---------------- */
   fillPresets(); fillFonts(); toControls();
