@@ -52,8 +52,8 @@
       <b id="zoomLbl">1.0×</b>
       <button class="btn sm" id="zoomFit">Fit</button>
       <span class="sep"></span>
-      <button class="btn sm" id="undoBtn" title="Undo (⌘Z)">↶</button>
-      <button class="btn sm" id="redoBtn" title="Redo (⇧⌘Z)">↷</button>
+      <button class="btn sm" id="undoBtn" title="Undo (⌘Z / Ctrl+Z)">↶</button>
+      <button class="btn sm" id="redoBtn" title="Redo (⇧⌘Z / Ctrl+Shift+Z)">↷</button>
     </div>
     <div class="track" id="trackScroll">
       <div class="track-inner" id="trackInner">
@@ -176,7 +176,7 @@
     </div>
     <div class="progress hidden" id="rnProg"><div id="rnBar"></div></div>
     <div class="row"><p class="status grow" id="rnStatus"></p><button class="btn sm hidden" id="rnCancel">Cancel</button></div>
-    <p class="hint">Renders a transparent ProRes 4444 clip at the sequence's size and frame rate, saved in Movies/Sinhala Subs, and lays it over your footage.</p>
+    <p class="hint">Renders a transparent ProRes 4444 clip at the sequence's size and frame rate, saved in Movies/Sinhala Subs (Videos on Windows), and lays it over your footage.</p>
   </div>
 </section>
 
@@ -270,6 +270,7 @@
 </div>
 
 <script src="js/CSInterface.js"></script>
+<script src="js/platform.js"></script>
 <script src="js/fm-map.js"></script>
 <script src="js/fm.js"></script>
 <script src="js/srt.js"></script>

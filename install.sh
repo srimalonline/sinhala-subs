@@ -9,7 +9,7 @@ for v in 9 10 11 12 13; do defaults write "com.adobe.CSXS.$v" PlayerDebugMode 1;
 mkdir -p "$(dirname "$DEST")"
 rm -rf "$DEST"
 if [ "$1" = "--copy" ]; then
-  rsync -a --exclude .git --exclude .debug --exclude docs --exclude test --exclude tools --exclude vendor "$HERE/" "$DEST/"
+  rsync -a --exclude .git --exclude install.cmd --exclude .debug --exclude docs --exclude test --exclude tools --exclude vendor "$HERE/" "$DEST/"
 else
   ln -s "$HERE" "$DEST"
 fi

@@ -12,6 +12,7 @@
 <p align="center">
   <img alt="Premiere Pro 2023+" src="https://img.shields.io/badge/Premiere%20Pro-2023%2B-9999ff">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-supported-black">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-supported-0078d4">
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-green">
   <img alt="Free" src="https://img.shields.io/badge/price-free-brightgreen">
 </p>
@@ -20,7 +21,7 @@
 
 ## Why this exists
 
-Sinhala captions shouldn't cost a subscription when the speech-to-text already runs on your own API key. Sinhala Subs is a plain CEP panel: no account, no licence server, no tracking. Your key stays on your Mac and goes only to Google's Gemini API.
+Sinhala captions shouldn't cost a subscription when the speech-to-text already runs on your own API key. Sinhala Subs is a plain CEP panel: no account, no licence server, no tracking. Your key stays on your computer and goes only to Google's Gemini API.
 
 ## What it does
 
@@ -36,7 +37,7 @@ Sinhala captions shouldn't cost a subscription when the speech-to-text already r
 - Drag a chip's edge to trim it. Drag its middle to scrub.
 - **Drag mode** moves whole chips. **+** in a gap adds a line.
 - Double-click a chip to split it, insert a line, play it or delete it.
-- Zoom with the scroll wheel, pan with ⌘ + scroll. Undo with ⌘Z, redo with ⇧⌘Z.
+- Zoom with the scroll wheel, pan with ⌘ + scroll (Ctrl + scroll on Windows). Undo with ⌘Z or Ctrl+Z, redo with ⇧⌘Z or Ctrl+Shift+Z.
 
 ### 👁️ Live preview inside the panel
 - The panel exports a light proxy of the part you transcribed, so it shows your real edit.
@@ -67,31 +68,43 @@ Sinhala captions shouldn't cost a subscription when the speech-to-text already r
 
 ## Requirements
 
-| | |
-|---|---|
-| Premiere Pro | 2023 (v23) or newer |
-| System | macOS |
-| Gemini API key | Free from [Google AI Studio](https://aistudio.google.com/apikey) |
-| ffmpeg | Only for the styled render and the fast preview: `brew install ffmpeg` |
+| | macOS | Windows |
+|---|---|---|
+| Premiere Pro | 2023 (v23) or newer | 2023 (v23) or newer |
+| Gemini API key | Free from [Google AI Studio](https://aistudio.google.com/apikey) | same |
+| ffmpeg (styled render and fast preview only) | `brew install ffmpeg` | `winget install ffmpeg` |
 
 ## Install
 
-1. Download the latest zip from [Releases](../../releases), or clone the repo:
-   ```bash
-   git clone https://github.com/srimalonline/sinhala-subs.git
-   cd sinhala-subs
-   ```
-2. Run the installer. It needs no admin password.
+Download the zip for your system from [**Releases**](../../releases/latest):
+
+| System | Download |
+|---|---|
+| 🍎 macOS | `sinhala-subs-<version>-macos.zip` |
+| 🪟 Windows | `sinhala-subs-<version>-windows.zip` |
+
+### 🍎 macOS
+1. Unzip the download.
+2. Open Terminal in the unzipped folder and run:
    ```bash
    ./install.sh --copy
    ```
-3. Restart Premiere Pro.
-4. Open **Window → Extensions → Sinhala Subs**.
-5. In **Settings**, paste your Gemini key and press **Test**.
+3. Restart Premiere Pro and open **Window → Extensions → Sinhala Subs**.
+4. In **Settings**, paste your Gemini key and press **Test**.
 
-The installer turns on Adobe's `PlayerDebugMode`, which Premiere needs for unsigned panels. It also copies the panel to `~/Library/Application Support/Adobe/CEP/extensions/`.
+### 🪟 Windows
+1. Unzip the download. Right-click, choose **Extract All**, then open the folder.
+2. Double-click **`install.cmd`**. It needs no administrator rights.
+3. Restart Premiere Pro and open **Window → Extensions → Sinhala Subs**.
+4. In **Settings**, paste your Gemini key and press **Test**.
 
-> **Developing?** Run `./install.sh` without `--copy`. It links the folder instead, so your edits show up the next time you reload the panel.
+> Windows support is new in v0.2.0. If something does not work, please [open an issue](../../issues) with your Premiere version.
+
+**What the installer does:** it turns on Adobe's `PlayerDebugMode`, which Premiere needs to load an unsigned panel. It then copies the panel into your user's CEP extensions folder:
+- macOS: `~/Library/Application Support/Adobe/CEP/extensions/`
+- Windows: `%APPDATA%\Adobe\CEP\extensions\`
+
+> **Developing on a Mac?** Clone the repo and run `./install.sh` without `--copy`. It links the folder instead of copying it, so your edits show up the next time you reload the panel.
 
 ## Quick start
 
@@ -107,9 +120,9 @@ The panel is free. Gemini usage is billed to your own key at Google's rates, and
 
 ## Privacy
 
-- Your key is kept in the panel's local storage on your Mac and sent only to `generativelanguage.googleapis.com`.
+- Your key is kept in the panel's local storage on your computer and sent only to `generativelanguage.googleapis.com`.
 - Audio goes to Gemini only when you press **Transcribe**.
-- Renders and proxies stay on your Mac, in `~/Movies/Sinhala Subs` and the system temp folder.
+- Renders and proxies stay on your computer: renders go to `Movies/Sinhala Subs` on macOS or `Videos\Sinhala Subs` on Windows, and proxies go to the system temp folder.
 
 ## For developers
 
@@ -123,8 +136,11 @@ js/style.js           caption renderer (layout, karaoke, animation)
 js/styletab.js        Style tab and ProRes 4444 overlay render
 js/gemini.js          Gemini transcription and text to speech
 js/fm.js              Unicode → FM Abhaya (cheapest-path split)
+js/platform.js        macOS / Windows differences (paths, ffmpeg, fonts, encoder)
 tools/build-fm-map.py builds js/fm-map.js from the Pandukabhaya table
 test/fm.test.py       FM round-trip test
+install.sh            macOS installer
+install.cmd           Windows installer
 ```
 
 - `.debug` opens Chrome DevTools for the panel at `http://localhost:8099`.

@@ -160,7 +160,7 @@
     App.host("ssGrabFrame", [out]).then(function (r) {
       var img = new Image();
       img.onload = function () { bgImg = img; bgMode = "frame"; $("pvBg").textContent = "Background: sequence frame"; draw(); };
-      img.src = "file://" + encodeURI(r.path) + "?" + Date.now();
+      img.src = SSPlat.fileUrl(r.path) + "?" + Date.now();
     }).catch(function (e) { $("pvHint").textContent = e.message; });
   };
   var pvRaf = null;
@@ -203,11 +203,7 @@
   };
 
   /* ---------------- render ---------------- */
-  function ffmpegPath() {
-    var c = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg"];
-    for (var i = 0; i < c.length; i++) if (fs.existsSync(c[i])) return c[i];
-    return "";
-  }
+  function ffmpegPath() { return SSPlat.findTool("ffmpeg"); }
   function rate(fps) {
     var known = [[24000 / 1001, "24000/1001"], [30000 / 1001, "30000/1001"], [60000 / 1001, "60000/1001"]];
     for (var i = 0; i < known.length; i++) if (Math.abs(fps - known[i][0]) < 0.002) return known[i][1];
@@ -221,11 +217,11 @@
     var S = App.state(), info = App.info();
     if (!S.segs.length) { rstat("No lines to render yet.", "err"); return; }
     if (!info) { rstat("Open a sequence first.", "err"); return; }
-    var ff = ffmpegPath(); if (!ff) { rstat("ffmpeg was not found (brew install ffmpeg).", "err"); return; }
+    var ff = ffmpegPath(); if (!ff) { rstat("ffmpeg was not found (" + SSPlat.ffmpegHint + ").", "err"); return; }
     var W = info.width, H = info.height, fps = info.fps || 30;
     var t0 = Math.max(0, Math.floor(S.segs[0].start * fps) / fps), t1 = S.segs[S.segs.length - 1].end;
     var n = Math.ceil((t1 - t0) * fps) + 1;
-    var dir = path.join(os.homedir(), "Movies", "Sinhala Subs");
+    var dir = path.join(SSPlat.videosDir, "Sinhala Subs");
     try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
     var out = path.join(dir, (info.name || "captions").replace(/[\/:*?"<>|]/g, "-") + " captions " + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".mov");
 

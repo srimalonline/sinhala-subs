@@ -41,18 +41,10 @@
   function findPreset() {
     var saved = get("preset", "");
     if (saved && fs.existsSync(saved)) return saved;
-    var rel = "Contents/Settings/EncoderPresets/WAV_Mono_16bit_16kHz.epr";
-    var bundles = [];
-    var ep = process.execPath || "";
-    var i = ep.indexOf(".app/");
-    if (i > 0) bundles.push(ep.slice(0, i + 5));
-    try {
-      var major = parseInt(cs.getHostEnvironment().appVersion, 10);
-      fs.readdirSync("/Applications").filter(function (d) { return /^Adobe Premiere Pro/.test(d); }).forEach(function (d) {
-        var b = path.join("/Applications", d, d + ".app/");
-        if (String(d).indexOf(String(2000 + major)) >= 0) bundles.unshift(b); else bundles.push(b);
-      });
-    } catch (e) {}
+    var rel = path.join("Settings", "EncoderPresets", "WAV_Mono_16bit_16kHz.epr");
+    var major = 0;
+    try { major = parseInt(cs.getHostEnvironment().appVersion, 10); } catch (e) {}
+    var bundles = SSPlat.premiereRoots(major);
     for (var k = 0; k < bundles.length; k++) {
       var p = path.join(bundles[k], rel);
       if (fs.existsSync(p)) return p;
@@ -154,7 +146,7 @@
     $("editor").classList.remove("hidden");
     peaks = null;
     if (!p || !fs.existsSync(p)) { S.dur = Math.max(S.dur, lastEnd() + 1); return Promise.resolve(); }
-    audio.src = "file://" + encodeURI(p);
+    audio.src = SSPlat.fileUrl(p);
     var buf = fs.readFileSync(p);
     var ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -207,7 +199,7 @@
     chipsEl.classList.toggle("editable", dragMode);
     $("trackHint").textContent = dragMode
       ? "Drag mode on: drag the middle of a chip to move it, its edges to trim it. Double-click for more."
-      : "Drag a chip's edges to trim it, drag the middle to scrub, double-click for more. Drag mode moves whole chips. Scroll to zoom, ⌘+scroll to pan.";
+      : "Drag a chip's edges to trim it, drag the middle to scrub, double-click for more. Drag mode moves whole chips. Scroll to zoom, " + SSPlat.mod + "+scroll to pan.";
   };
 
   function renderTrack() {
@@ -513,7 +505,7 @@
       if (err) { status("ttsStatus", err.message, "err"); return; }
       lastTts = path.join(TMP, "voice-" + Date.now() + ".wav");
       fs.writeFileSync(lastTts, wavBuf);
-      $("ttsAudio").src = "file://" + encodeURI(lastTts);
+      $("ttsAudio").src = SSPlat.fileUrl(lastTts);
       $("ttsResult").classList.remove("hidden");
       status("ttsStatus", "Done. Listen, then place it or save it.", "ok");
     });
@@ -547,7 +539,7 @@
   });
   $("presetPath").value = findPreset();
   $("presetPick").onclick = function () {
-    var r = window.cep.fs.showOpenDialogEx(false, false, "Choose an audio-only .epr preset", "/Applications", ["epr"]);
+    var r = window.cep.fs.showOpenDialogEx(false, false, "Choose an audio-only .epr preset", SSPlat.win ? "C:\\Program Files\\Adobe" : "/Applications", ["epr"]);
     if (!r || !r.data || !r.data.length) return;
     set("preset", r.data[0]); $("presetPath").value = r.data[0];
   };
@@ -559,7 +551,9 @@
     else if (ev.key === " " && !typing && !$("editor").classList.contains("hidden")) { ev.preventDefault(); $("playBtn").click(); }
   });
   try {
-    cs.registerKeyEventsInterest(JSON.stringify([{ keyCode: 6, metaKey: true }, { keyCode: 6, metaKey: true, shiftKey: true }, { keyCode: 49 }]));
+    cs.registerKeyEventsInterest(JSON.stringify(SSPlat.win
+      ? [{ keyCode: 90, ctrlKey: true }, { keyCode: 90, ctrlKey: true, shiftKey: true }, { keyCode: 32 }]
+      : [{ keyCode: 6, metaKey: true }, { keyCode: 6, metaKey: true, shiftKey: true }, { keyCode: 49 }]));
   } catch (e) {}
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }

@@ -15,16 +15,10 @@
   var ready = false, building = false;
 
   /* ---------------- proxy ---------------- */
-  function tool(name) {
-    var c = ["/opt/homebrew/bin/" + name, "/usr/local/bin/" + name, "/usr/bin/" + name];
-    for (var i = 0; i < c.length; i++) if (fs.existsSync(c[i])) return c[i];
-    return "";
-  }
   function h264Preset() {
-    var wav = $("presetPath").value || "";
-    var app = wav.indexOf(".app/") > 0 ? wav.slice(0, wav.indexOf(".app/") + 5) : "";
-    var c = path.join(app, "Contents/MediaIO/systempresets/4E49434B_48323634/01 - Match Source - Medium bitrate.epr");
-    return app && fs.existsSync(c) ? c : "";
+    var root = SSPlat.rootOfPreset($("presetPath").value || "");
+    var c = root && path.join(root, "MediaIO", "systempresets", "4E49434B_48323634", "01 - Match Source - Medium bitrate.epr");
+    return c && fs.existsSync(c) ? c : "";
   }
 
   function buildProxy() {
@@ -32,7 +26,7 @@
     if (building || !S.segs.length || !App.info()) return;
     var preset = h264Preset();
     if (!preset) { tag("Premiere's H.264 preset was not found, so there is no video preview."); return; }
-    var ff = tool("ffmpeg");
+    var ff = SSPlat.findTool("ffmpeg");
     building = true; ready = false;
     var start = S.offset, end = S.offset + App.dur();
     var raw = path.join(App.tmp, "timeline-" + Date.now() + ".mp4");
@@ -43,8 +37,7 @@
       if (!ff) return raw; // no ffmpeg: use Premiere's file as it is
       tag("Making the preview quick to scrub…");
       return new Promise(function (resolve) {
-        var p = cp.spawn(ff, ["-hide_banner", "-loglevel", "error", "-y", "-i", raw, "-c:v", "h264_videotoolbox", "-b:v", "4000k", "-g", "15",
-          "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out]);
+        var p = cp.spawn(ff, ["-hide_banner", "-loglevel", "error", "-y", "-i", raw].concat(SSPlat.h264Args, ["-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out]));
         p.on("close", function (code) {
           if (code === 0 && fs.existsSync(out)) { try { fs.unlinkSync(raw); } catch (e) {} resolve(out); }
           else resolve(raw);
@@ -69,7 +62,7 @@
       tag(S.segs.length ? "No video preview yet. Press Make preview." : "");
       return;
     }
-    video.src = "file://" + encodeURI(pv.file);
+    video.src = SSPlat.fileUrl(pv.file);
     video.addEventListener("loadedmetadata", function f() {
       video.removeEventListener("loadedmetadata", f);
       ready = true; tag(""); seekTo(App.cur());

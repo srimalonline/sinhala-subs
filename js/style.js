@@ -30,8 +30,8 @@
   function merged(s) { var o = {}, k; for (k in DEFAULT) o[k] = DEFAULT[k]; for (k in s || {}) o[k] = s[k]; return o; }
 
   /* ---------------- fonts ---------------- */
-  var FONT_DIRS = [path.join(os.homedir(), "Library/Fonts"), "/Library/Fonts", "/System/Library/Fonts", "/System/Library/Fonts/Supplemental"];
-  var SINHALA_NAME = /sinhala|abhaya|^un-|iskoola|malithi|bhashitha|gemunu|noto.*sinh|^fm|^4u-|derana|ganganee|bindumathi|rashmi|samantha|basuru|arjunn|emanee|rajantha|disapamok|davasa/i;
+  var FONT_DIRS = root.SSPlat ? root.SSPlat.fontDirs : [path.join(os.homedir(), "Library/Fonts"), "/Library/Fonts", "/System/Library/Fonts", "/System/Library/Fonts/Supplemental"];
+  var SINHALA_NAME = /sinhala|abhaya|^un-|iskoola|iskpota|^nirmala|malithi|bhashitha|gemunu|noto.*sinh|^fm|^4u-|derana|ganganee|bindumathi|rashmi|samantha|basuru|arjunn|emanee|rajantha|disapamok|davasa/i;
   var LEGACY_NON_FM = /^dl[-_ ]|^aa[-_ ]|^a ?sinhala|^asinhala|kaputa|amalee|thibus|^e_sinhala|^copy|^tsinhala|^test/i;
   var loaded = {};
 
